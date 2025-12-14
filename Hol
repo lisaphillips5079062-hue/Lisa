@@ -1,0 +1,101 @@
+import numpy as np
+import matplotlib.pyplot as plt
+
+# --- 1. ИМИТАЦИЯ ГЕНЕРАЦИИ СИГНАЛА И K-ПРОСТРАНСТВА ---
+
+def generate_k_space(image_size=128):
+    """
+    Имитирует заполнение K-пространства (частотного домена) на основе
+    фиктивного изображения.
+    
+    В реальном МРТ K-пространство заполняется путем последовательного
+    применения РЧ-импульсов и градиентов фазового и частотного кодирования.
+    """
+    
+    print("Этап 1: Генерация сигнала и заполнение K-пространства...")
+    
+    # Создаем фиктивное (фантомное) изображение для симуляции
+    # Это будет наше "идеальное" изображение в пространственном домене
+    phantom = np.zeros((image_size, image_size))
+    
+    # Добавляем "мозг" (крупный круг)
+    r, c = np.ogrid[:image_size, :image_size]
+    center_r, center_c = image_size // 2, image_size // 2
+    phantom_mask = (r - center_r)**2 + (c - center_c)**2 <= (image_size * 0.3)**2
+    phantom[phantom_mask] = 1.0
+    
+    # Добавляем "опухоль" (меньший круг)
+    small_mask = (r - center_r + 15)**2 + (c - center_c - 15)**2 <= (image_size * 0.08)**2
+    phantom[small_mask] = 0.5 # Другой контраст
+    
+    # K-пространство — это двумерное преобразование Фурье (FFT) изображения
+    # В МРТ оно заполняется наоборот: мы измеряем K-пространство, чтобы получить изображение.
+    k_space_data = np.fft.fftshift(np.fft.fft2(phantom))
+    
+    print(f"   K-пространство заполнено (Размер: {k_space_data.shape}).")
+    return k_space_data, phantom
+
+
+# --- 2. ОБРАБОТКА ДАННЫХ И РЕКОНСТРУКЦИЯ ---
+
+def reconstruct_image(k_space_data):
+    """
+    Выполняет обратное преобразование Фурье для реконструкции изображения
+    из собранных данных K-пространства.
+    """
+    print("Этап 2: Реконструкция изображения...")
+    
+    # 1. Сдвиг обратно (обратный сдвиг Фурье)
+    shifted_k_space = np.fft.ifftshift(k_space_data)
+    
+    # 2. Обратное двумерное преобразование Фурье (iFFT)
+    # Это математическая основа реконструкции МРТ
+    reconstructed_image = np.fft.ifft2(shifted_k_space)
+    
+    # 3. Получение магнитуды (амплитуды) изображения, так как оно комплексное
+    # Магнитуда соответствует яркости пикселя (контрасту)
+    magnitude_image = np.abs(reconstructed_image)
+    
+    # Нормализация для лучшей визуализации
+    magnitude_image = magnitude_image / magnitude_image.max()
+    
+    print("   Реконструкция завершена.")
+    return magnitude_image
+
+
+# --- 3. ФУНКЦИЯ ЗАПУСКА И ВИЗУАЛИЗАЦИЯ ---
+
+def run_mri_simulation(size=128):
+    """Выполняет полную симуляцию с визуализацией результатов."""
+    
+    # 1. Генерация (Сбор) данных
+    k_space, ideal_image = generate_k_space(size)
+    
+    # 2. Реконструкция
+    reconstructed_image = reconstruct_image(k_space)
+    
+    # 3. Визуализация
+    fig, axes = plt.subplots(1, 3, figsize=(15, 5))
+    fig.suptitle("Симуляция рабочего процесса МРТ-аппарата", fontsize=16)
+
+    # Идеальное (фантомное) изображение
+    axes[0].imshow(ideal_image, cmap='gray')
+    axes[0].set_title('Фантом (Идеальное изображение)')
+    axes[0].axis('off')
+
+    # K-пространство (логарифмическая магнитуда)
+    # Центр K-пространства содержит низкие частоты (общий контраст)
+    axes[1].imshow(np.log(np.abs(k_space) + 1), cmap='gray')
+    axes[1].set_title('K-пространство (Магнитуда)')
+    axes[1].axis('off')
+    
+    # Реконструированное изображение
+    axes[2].imshow(reconstructed_image, cmap='gray')
+    axes[2].set_title('Реконструированное изображение (Результат МРТ)')
+    axes[2].axis('off')
+
+    plt.tight_layout(rect=[0, 0, 1, 0.95])
+    plt.show()
+
+if __name__ == "__main__":
+    run_mri_simulation(size=256)
